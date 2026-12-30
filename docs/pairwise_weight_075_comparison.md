@@ -1,5 +1,10 @@
 # Pairwise coefficient 0.75 versus 0.5
 
+**Completed.** The fixed 75/25 ensemble improved mean impression AUC on both
+validation dates. The subsequent [Train+Dev fit](pairwise_weight_075_final_fit.md)
+reached **0.7025 Large Test AUC**, up 0.0014 from the coefficient-0.5 submission.
+The [experiment registry](experiment_registry.md) records the reported platform score.
+
 This bounded comparison trains both MPNet and MiniLM students with **BCE +
 0.75 * impression-normalized pairwise loss + teacher distillation**. It compares
 them with the completed coefficient-0.5 temporal students and evaluates exactly
@@ -14,7 +19,8 @@ determines `best.pt`; the sampled-pair selector remains a diagnostic. Recency
 alpha 0.02 is applied once per member before the existing weighted-Borda fusion,
 with MPNet rank breaking exact ties. No ensemble weight search is performed.
 
-Run from the repository root:
+The historical commands below require matching source fingerprints. See the
+[reproduction check](historical_fingerprints.md) for the current checkout.
 
 ```powershell
 # Optional read-only preflight: no training, inference or output writes.
@@ -28,8 +34,7 @@ The default command reuses the verified 0.5 comparators without retraining
 them. Progress bars cover evidence verification, input fingerprints, mining,
 training, full-candidate validation, evaluation, encoding and ensemble inference.
 Training and evaluation run in separate subprocesses to release GPU memory
-between stages. It does not train teachers, refit on maximum labeled data,
-generate a submission, or change the **0.7011** Large Test champion.
+between stages. The temporal runner leaves teachers and submissions untouched.
 
 Optional separate stages:
 
@@ -61,12 +66,9 @@ Outputs:
 - `fixed_weights.json`: weights recorded before inference, with checkpoint-bound
   context; split metric stages have context and result hashes.
 
-Consider a maximum-data final fit only if ensemble AUC improves on **both**
-dates. Report MRR/nDCG and slices even when AUC improves. The two dates have
-already influenced development, so they remain reused validation diagnostics,
-not independent estimates of hidden-test improvement. This is the last planned
-coefficient-only comparison for now; no further sweep or automatic promotion is
-part of this command.
+The criterion for a Train+Dev fit was an ensemble AUC gain on **both** dates.
+Both dates had already influenced development, so the gains are validation
+diagnostics. The competition platform supplied the separate Large Test result.
 
 The earlier 0.5 runner is retained byte-for-byte because its source hash is
 recorded in completed experiments. This isolated runner reuses its
@@ -78,6 +80,3 @@ The comparison completed: ensemble AUC gained **+0.001133** on November 14
 and **+0.000819** on November 15. MPNet gained +0.001002 individual AUC;
 MiniLM lost 0.001513. Both ran eight epochs, selecting epochs 3 and 4.
 Ensemble MRR/nDCG declined on November 14 and improved on November 15.
-The agreed [isolated coefficient-0.75 final fit](pairwise_weight_075_final_fit.md)
-is implemented, with two fixed epochs on Train+Dev and a separate 75/25 ZIP.
-Its Large Test result is pending; the champion remains **0.7011**.

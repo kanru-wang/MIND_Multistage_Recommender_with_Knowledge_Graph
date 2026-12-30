@@ -1,9 +1,8 @@
 # Matched loss and checkpoint-selector comparison
 
-The current follow-up applies this protocol to MiniLM with `--backbone minilm`,
-then tests exactly two mixed-loss students in an ensemble. See
-[the two-model workflow](two_model_mixed_loss_ensemble.md). The MPNet results
-and original commands below remain unchanged.
+This guide covers the original MPNet comparison at pairwise coefficient 0.25.
+The [two-model experiment](two_model_mixed_loss_ensemble.md) applied the same
+protocol to MiniLM and combined the two mixed-loss students.
 
 Completed on 2026-10-21 (Australia/Sydney). Both arms finished all eight epochs
 and full-candidate evaluation on 807,988 impressions / 31,485,663 candidates.
@@ -17,13 +16,14 @@ and full-candidate evaluation on 807,988 impressions / 31,485,663 candidates.
 The mixture improves AUC by 0.004747 over the matched control and 0.000915
 over the historical single model. Both selectors choose epoch 4 in the control;
 in the mixture, mean impression AUC chooses epoch 3 instead of the sampled
-selector's epoch 2, gaining 0.001478 AUC. Large Test performance remains
-unmeasured for the mixture; the 0.6972 ensemble is still the confirmed champion.
-Higher pairwise weights and replacement of supervised BCE remain future tests.
+selector's epoch 2, gaining 0.001478 AUC. These are single-student temporal
+results. The two-student submissions subsequently reached 0.6990, 0.7011
+and 0.7025 Large Test AUC at coefficients 0.25, 0.5 and 0.75 respectively.
+See the [experiment registry](experiment_registry.md) for the platform results.
 
 The previous full-impression selector run reached AUC 0.689509 versus the
 promoted baseline's 0.691440. Its training trajectory differed, so that result
-does not isolate the checkpoint rule. Keep the existing submission champion.
+does not isolate the checkpoint rule.
 
 This experiment uses one fixed eight-epoch trajectory per loss arm. Both arms
 reuse the promoted teacher, processed temporal data, hard-negative policy,

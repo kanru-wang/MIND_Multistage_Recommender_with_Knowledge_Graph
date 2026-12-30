@@ -1,18 +1,21 @@
 # Ensembling: MPNet and MiniLM
 
-Ensembling is an optional submission-level extension, separate from the single-model architecture and training workflow in the [README](../README.md). It combines predictions from independently trained MPNet and MiniLM models without retraining either model.
+The best reported ensemble achieved **0.7025 Large Test AUC** with **75% MPNet and 25% MiniLM**. Both students used BCE, a pairwise loss coefficient of 0.75 and teacher distillation. See the [final-fit guide](pairwise_weight_075_final_fit.md) for the submitted models and the [experiment registry](experiment_registry.md) for the result and checksum.
 
-The best reported ensemble achieves **Large Test AUC 0.6972**, using **75% improved MPNet + 25% selected candidate-attention MiniLM**. This is `+0.0012` over both the best single MPNet and the original ensemble.
+Training produces two independent student models. At inference, each student ranks every supplied candidate after a single recency adjustment. Fusion combines those ranks without any additional training.
 
 ## Results at a glance
 
 | Model or ensemble | Large Test AUC | Role |
 | --- | ---: | --- |
-| Selected candidate-attention MiniLM | 0.6869 | MiniLM member in both ensembles |
+| Selected candidate-attention MiniLM | 0.6869 | MiniLM member in the first two ensembles |
 | Original MPNet, text-encoder `lr=2e-5` | 0.6948 | Original MPNet member |
 | Original MPNet + MiniLM, 75/25 | 0.6960 | First ensemble |
 | Improved MPNet, text-encoder `lr=1e-5` (`31ab682`) | 0.6960 | Best reported single model |
-| Improved MPNet + MiniLM, 75/25 | **0.6972** | Best reported ensemble |
+| Improved MPNet + MiniLM, 75/25 | 0.6972 | BCE ensemble reference |
+| [Mixed loss, coefficient 0.25](two_model_mixed_loss_ensemble.md) | 0.6990 | Selected 75/25 for the mixed-loss students |
+| [Mixed loss, coefficient 0.5](pairwise_weight_comparison.md) | 0.7011 | Retained 75/25 |
+| [Mixed loss, coefficient 0.75](pairwise_weight_075_final_fit.md) | **0.7025** | Best reported ensemble, retained 75/25 |
 
 Large Test scores are user-reported competition-platform results; hidden test labels are unavailable locally. Each ensemble submission contains 2,370,727 impressions. The two `0.6960` scores belong to distinct submissions. The [experiment registry](experiment_registry.md#current-large-submission) retains the wider experiment history.
 
@@ -22,9 +25,9 @@ The retained member submission ZIPs contain ranks rather than raw logits. The im
 
 Search selects `w` by mean impression AUC on Nov 14 (`rerank_tune`) from a 0.00--1.00 grid with step 0.05. The selection is recorded and frozen before reporting on Nov 15 (`rerank_test`). Both days were already used during upstream model development, so these are reused diagnostic splits, not a new independent holdout. Local temporal AUC must not be confused with Large Test AUC.
 
-Both experiments selected 75/25, but the improved-model experiment searched independently rather than inheriting the original weight.
+The original, improved and coefficient-0.25 ensembles each selected 75/25 independently. The 0.5 and 0.75 comparisons held those weights fixed to isolate the effect of changing the training loss. The [three-model comparison](pairwise_ensemble_comparison.md) ended at temporal validation.
 
-## Current ensemble: improved MPNet + MiniLM
+## Historical BCE ensemble with improved MPNet and MiniLM
 
 ### Members and provenance
 
@@ -110,12 +113,4 @@ Output: `runs/mind_large_ensemble_mpnet_minilm_rank_v1/submission/prediction.zip
 - Search artifacts from the older scoring protocol are incompatible and must be regenerated for current search-based submission generation.
 - The writer validates impression IDs, candidate counts, rank permutations, ZIP CRC, and prediction-content hash before publishing staged output. Failed generation preserves previous outputs.
 
-This guide records completed rank-fusion experiments. Alternative fusion methods and future tuning proposals are not part of the reported `0.6972` result.
-
-The two-model mixed-loss comparison completed and selected 75% MPNet / 25%
-MiniLM. The current workflow refits both students on Train+Dev and generates
-the frozen two-model submission.
-See [the two-model workflow](two_model_mixed_loss_ensemble.md).
-The earlier [three-model comparison](pairwise_ensemble_comparison.md) remains
-a completed diagnostic; its maximum-data final fit is inactive. Both paths
-preserve the completed champion and its artifacts.
+The mixed-loss workflows also check source files against their recorded bytes. See the [fingerprint investigation](historical_fingerprints.md) for the current replay limitation.

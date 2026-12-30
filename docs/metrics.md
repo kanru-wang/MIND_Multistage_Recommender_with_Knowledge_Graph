@@ -2,7 +2,7 @@
 
 ## Ranking quality (per impression)
 - **AUC**: discrimination between clicked vs non-clicked candidates within impressions.
-- **MRR**: reciprocal rank of the first clicked item.
+- **MRR** averages the reciprocal ranks of all clicked articles in an impression, then averages across scored impressions. For clicks at ranks 1 and 4, that impression contributes `(1 + 1/4) / 2 = 0.625`. See the [ranking implementation](../src/mindrec/metrics/ranking.py).
 - **nDCG@K**: position-aware gain for clicked items; normalized by ideal DCG.
 - **Recall@K**: fraction of clicked items captured in top-K.
 - **MAP@K**: precision integrated over ranks up to K.

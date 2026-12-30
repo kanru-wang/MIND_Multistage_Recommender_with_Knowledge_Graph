@@ -31,6 +31,10 @@ The ensemble weights and final-fit epoch budget were unchanged from coefficient
   completed fusion record; both saved student summaries confirm the two-epoch
   fixed-fit schedule and coefficient 0.75.
 
+**Reproduction status.** The [fingerprint investigation](historical_fingerprints.md)
+documents why the historical final-fit preflight stops in the current checkout.
+The saved ZIP and metadata still match their recorded checksums.
+
 | Reused temporal split | Coefficient 0.5 ensemble AUC | Coefficient 0.75 ensemble AUC | Delta |
 | --- | ---: | ---: | ---: |
 | November 14 | 0.702605 | 0.703738 | +0.001133 |
@@ -41,7 +45,33 @@ MiniLM; selected epochs remained 3 and 4. Ensemble MRR/nDCG declined on
 November 14 and improved on November 15. These dates remain reused development
 diagnostics; the separate platform score above establishes improvement for
 this submitted ensemble, without proving improvement in every metric or member.
-Preserve the 0.7011, 0.6990 and 0.6972 submissions and records. Slides are unchanged.
+The 0.7011, 0.6990 and 0.6972 submissions remain available as historical comparisons.
+
+## MPNet with strictly earlier clicks
+
+This separate temporal experiment retains article popularity. For each sampled
+training row, it counts clicks on the article strictly before the impression
+timestamp. That count determines both `log1p(clicks)` and the flag for fewer
+than ten clicks. The flag controls the news-ID embedding and contributes to
+the distillation weight. Both validation days use the same frozen training totals.
+
+The comparator is the coefficient-0.75 **MPNet student** with mean impression
+AUC **0.696937** on November 14–15. The experiment reuses its teacher and
+embeddings, samples negatives with the same policy, and trains one new student
+for eight epochs. The dedicated runner applies the feature change during
+training. The standard `train_ranker` command still uses the original features.
+
+Run the read-only input check from the repository root. Omit `--check` to train
+and compare the student.
+
+```powershell
+.\.venv\Scripts\python.exe -u scripts/run_mpnet_prior_clicks.py --check
+```
+
+The comparison goes to
+`runs/mind_large_temporal_mpnet_p1_prior_clicks_v1/comparison.json`.
+It reports overall ranking metrics and AUC by day, clicked-article popularity
+and cold-user status. This experiment produces no competition submission.
 
 ## Asymmetric-coefficient follow-up (reported 2026-11-07)
 
@@ -75,7 +105,7 @@ development diagnostics; no statistical significance or general claim that
 asymmetric coefficients are worse is established by this single comparison.
 **Decision: do not promote this candidate; retain coefficient 0.75 for both
 students and the 0.7025 champion.** Retain this registry entry as negative
-evidence. Slides are unchanged.
+evidence.
 
 At the user's request, the dedicated asymmetric experiment files were removed
 on 2026-11-07 after recording the result and verifying the submitted ZIP's
@@ -137,7 +167,7 @@ MRR declined 0.001894, nDCG@5 declined 0.003076, and nDCG@10 declined
 slices also regressed. Record this as an AUC-targeted improvement, not an
 improvement across all ranking metrics. The November dates remain reused
 development diagnostics; the 0.7011 above is the separate Large Test result.
-Preserve the 0.6990 and 0.6972 submissions and records. Slides are unchanged.
+The 0.6990 and 0.6972 submissions remain available for comparison.
 
 ## Previous champion: coefficient 0.25 (reported 2026-10-29)
 
@@ -168,8 +198,7 @@ improved from `0.686049` to `0.687125` (`+0.001076`). Those dates remain reused
 development diagnostics; the platform score above is the separate Large Test
 result. This establishes improvement for the submitted end-to-end candidate,
 not a causal attribution of the entire Large Test gain to the loss alone.
-The previous `0.6972` ZIP and its result record remain preserved. Slides have
-not been updated for this result.
+The previous `0.6972` ZIP and its result record remain preserved.
 
 ## Configuration background
 
@@ -218,8 +247,8 @@ the verified artifact identity and cleanup record. The dedicated asymmetric
 code and artifacts were removed at the user's request; the source students
 and successful submissions remain intact. This does not restore the rejected
 coefficient-1.0 variants.
-The popularity-feature ablation is deferred. The Large Test champion remains
-the coefficient-0.75 ensemble at **0.7025**. Slides remain unchanged.
+Removing popularity remains deferred. The [MPNet timing experiment](#mpnet-with-strictly-earlier-clicks)
+retains the feature and changes which clicks are available during training.
 
 The completed temporal experiment increased the pairwise coefficient
 from 0.25 to 0.5 on both MPNet and MiniLM, holding other training settings
@@ -234,7 +263,7 @@ slices. The isolated final-fit candidate is implemented in
 `configs/mind_large_two_model_final_fit_w050.yaml`: both students use the
 retained final teachers and two fixed epochs, with a separate 75/25 ZIP.
 Maximum-data execution completed; the user reported Large Test AUC **0.7011**
-on 2026-11-01, establishing the best reported result at that stage. Slides are unchanged.
+on 2026-11-01, establishing the best reported result at that stage.
 
 `configs/mind_large_temporal_baseline.yaml` defines the temporal split and shared defaults inherited by the current MPNet temporal config. It is a configuration dependency, not a separate prerequisite run. Running it directly reproduces the random-negative baseline listed below.
 
@@ -445,7 +474,7 @@ rose slightly (+0.000231), illustrating its mismatch with impression ranking.
 Decision: retain the original scorer. The saved evaluation remains at
 `runs/mind_large_temporal_mpnet_no_dense_output_v1/eval/ranker_eval_val.json`.
 
-## Current ranker loss and checkpoint-selection experiment
+## Original ranker loss and checkpoint-selection comparison
 
 The standalone full-impression checkpoint-selector run reached AUC 0.689509,
 below the promoted single model's 0.691440. Its training trajectory differed
@@ -468,12 +497,13 @@ the historical promoted single model. In the mixture run, impression-AUC
 selection adds +0.001478 relative to the sampled selector's chosen epoch.
 Both evaluations cover 807,988 impressions and 31,485,663 candidates.
 These matched-loss results are temporal validation evidence. The subsequent
-two-model maximum-data submission achieved user-reported Large Test AUC 0.6990,
-then replacing 0.6972 as the best reported submission; the later coefficient-0.5
-candidate reached 0.7011. Pure supervised
-pairwise loss, higher mixture weights and sampled listwise loss remain untested.
+two-student submissions reached user-reported Large Test AUCs of 0.6990,
+0.7011 and 0.7025 at coefficients 0.25, 0.5 and 0.75 respectively. The
+[coefficient-1.0 comparison](#rejected-pairwise-weight-variants) ended at
+temporal validation. Pure pairwise supervision and sampled listwise loss
+were outside this comparison.
 
-Active configs: `configs/mind_large_temporal_mpnet_p1_dual_bce.yaml` and
+The original configs were `configs/mind_large_temporal_mpnet_p1_dual_bce.yaml` and
 `configs/mind_large_temporal_mpnet_p1_dual_pairwise.yaml`.
 See [the comparison workflow](ranker_loss_comparison.md). The completed report
 is `runs/mind_large_temporal_mpnet_p1_loss_comparison_v1/comparison.json`.
@@ -496,7 +526,7 @@ standalone `configs/mind_large_ensemble_two_mixed_loss.yaml` then searches
 weights for the retained mixed-loss MPNet and new mixed-loss MiniLM on Nov 14,
 freezes selection, and reports Nov 15 against the saved champion temporal
 metrics. Temporal training, ensemble search and maximum-data execution completed;
-the user reported Large Test AUC `0.6990` on 2026-10-29. See [the current workflow](two_model_mixed_loss_ensemble.md).
+the user reported Large Test AUC `0.6990` on 2026-10-29. See the [coefficient-0.25 workflow](two_model_mixed_loss_ensemble.md).
 
 ## Latest Completed Large Temporal Baseline
 
@@ -755,7 +785,7 @@ On Nov 15, ensemble MRR was `0.339251` (`-0.000665` vs improved MPNet), nDCG@5 w
 
 The user reported **Large Test AUC `0.6972`** for the completed submission. The generated metadata records 2,370,727 impressions and 75/25 weights; the actual ZIP checksum matches that metadata. The score and artifact identity are preserved in [leaderboard_result.json](../runs/mind_large_ensemble_mpnet_p1_minilm_rank_v1/ensemble/leaderboard_result.json). The submission command reads the frozen search result automatically and verifies its source fingerprint; the YAML's null weight and `frozen: false` are intentional in `search_artifact` mode. No search rerun or MiniLM ZIP regeneration is needed for unchanged inputs. See the [ensembling guide](ensembling.md) for the method, artifacts, and CLI commands.
 
-The new search applies recency `alpha=0.02` before ranking each temporal member and shares exact integer Borda sorting with submission. Historical ensemble validation numbers above did not include recency and should not be compared as matched-protocol results. The current source fingerprints cover actual checkpoints, embeddings, validation data, age artifacts and prediction contents; old search artifacts must be regenerated. The original-model phase runner is retained for historical reproduction, not training the new champion.
+The improved-MPNet search applied recency `alpha=0.02` before ranking each temporal member and used the same integer Borda sorting as the submission. The original 0.6960 ensemble omitted recency in temporal validation, so the two searches used different protocols. The original phase runner reproduces the 0.6948 single model. The [coefficient-0.75 final-fit guide](pairwise_weight_075_final_fit.md) covers the 0.7025 submission.
 
 The attentive multi-view promotion is rejected. Its encouraging temporal AUC of `0.675783` did not transfer: Large Test AUC was `0.6746`, which is `-0.0123` versus the candidate-attention champion and only `+0.0022` over frozen MiniLM. The submission was structurally valid. Post-result analysis found that its one-epoch maximum-data teacher remained less mature than the champion's four-epoch teacher, while the hidden ranking over-promoted sports and weather, two categories that had already regressed in temporal slices. The retained artifacts are historical negative evidence and must not be treated as the active submission workflow.
 

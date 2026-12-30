@@ -1,29 +1,37 @@
 # MIND Multi-Stage News Recommender [Retrieval -> Ranker(DLRM+knowledge graph) -> Re-ranker]
 
+## Best reported MIND Large submission
+
+The **75% MPNet / 25% MiniLM** ensemble reached **0.7025 Large Test AUC** on November 7, 2026, according to the competition result reported by the user. The [experiment registry](docs/experiment_registry.md) records the results, submission paths and checksums. Hidden test labels are unavailable locally.
+
+| Stage | What the submitted models used |
+| --- | --- |
+| Temporal comparison | Each student trained for eight epochs. Mean impression AUC over full candidate sets on November 14–15 selected epoch 3 for MPNet and epoch 4 for MiniLM. |
+| Final fit | Both students trained on Train+Dev for two fixed epochs using their existing encoders, embeddings and four-epoch teachers. Each used BCE, a pairwise loss coefficient of 0.75 and teacher distillation. |
+| Submission | Score every supplied candidate, apply the recency adjustment once per model, then combine ranks by weighted Borda with MPNet breaking exact ties. The submission bypasses retrieval and the entire optional reranker. |
+
+See the [temporal comparison](docs/pairwise_weight_075_comparison.md) and [final-fit guide](docs/pairwise_weight_075_final_fit.md) for the recorded runs and the [source fingerprint investigation](docs/historical_fingerprints.md) before replaying them. Section 3 documents the original single-model MPNet workflow.
+
+## System overview
+
 This project implements a realistic recommender stack on the **Microsoft News Dataset (MIND)**:
 - Preprocessing: prepare train/val/test data, click-count features, cold/new flags, impression-level eval data, and map IDs to indices.
 - Train **Teacher retrieval encoders** (text-based item encoder + history-based user encoder).
 - Build two Faiss ANN retrieval indexes: (1) for item embeddings from teacher, and (2) for item-base features. These indexes are used for hybrid candidate retrieval.
 - Train **Student ranker**, a lean DLRM-style sparse+dense model that narrows **hybrid retrieval** returned `topk` items to more relevant `pool_size` items. Alongside the usual DLRM-style ID embeddings, category/subcategory embeddings, and dense features, this student uses semantic and **Knowledge Graph embeddings**: it encodes the candidate's text-plus-KG item-base embedding and pools the clicked-history text-plus-KG item-base embeddings. Teacher **distillation** (logit + representation) from the text/history-based teacher helps those semantic branches learn a stronger user/item matching space than click labels alone, **improving cold user/item behavior where ID memorization is weak**.
 - An **optional post-ranking layer** supports diversity, coverage, and exposure-fairness experiments. It is isolated from the competition submission path.
-- Re-ranking utilities can search weights and penalties under configurable product guardrails, then report the selected trade-off on held-out test data.
+- The optional reranker selects weights under product guardrails on November 14 and reports the frozen policy on November 15. Both dates also informed upstream model development.
 - Extensive **evaluation**: ranking metrics, calibration, diversity, exposure fairness, and cold/new slices.
 
-👉 For production recommendations:
+### Production recommendation flow
 
-The system has three inference steps for each user/impression.
+The three-stage design processes each impression as follows.
 
 1. Retrieval narrows the full catalog (potentially thousands or millions of items) to `topk=200` candidates.
 2. The student ranker scores those candidates and keeps the top `pool_size=50` candidates.
 3. The reranker takes that pool and produces the final `k_out=10` items.
 
-👉 For MIND competition submission:
-
-1. No retrieval is needed at submission time because each test impression already provides a small candidate set. The trained teacher retriever is still used to supervise the student ranker's training.
-2. The student ranker scores and ranks every candidate supplied in each test impression. It does not truncate the candidate set because the submission must contain all candidates.
-3. Reranking is not needed for the competition.
-
-MIND is widely used as a benchmark for news recommendation, with impression logs and rich news metadata.
+For the MIND competition, each impression already contains its candidate set. Teachers supervise student training. At inference, each student returns a complete ranking so the ensemble can assign a rank to every candidate.
 
 Production design note: if a fresh batch of news arrives, for example from the last 15 minutes, the system would need fresh item-side representations. For each new article:
 - Run the sentence-transformer over text/title/abstract to produce the text-only retrieval `item_base` embedding.
@@ -111,13 +119,20 @@ The student keeps a lighter semantic core than the teacher, but combines it with
 - `sem_fused`: a lightweight attention-fusion summary that mixes the semantic user/item states with the structured query context
 - The teacher target is `concat(teacher_user_emb, teacher_item_emb)`. A projection head maps the student representation into the teacher space for representation distillation.
 - The teacher is semantic/history-based rather than mostly `user_id`/`news_id` memorization. Representation distillation therefore **encourages the student's semantic branch to learn a useful user/item space, especially when ID signals are weak for cold users or new items**.
-- If the ranker were trained without distillation, its loss would reduce to the supervised click-label objective:
+
+#### Student training objective
+
+The submitted ensemble uses the following objective for each student.
+
 ```python
-loss = binary_cross_entropy_with_logits(student_logits, click_label)
+bce = binary_cross_entropy_with_logits(student_logits, click_label)
+pairwise = impression_pairwise_loss(student_logits, click_label, impression_idx)
+loss = bce + 0.75 * pairwise + distill_loss
 ```
-- Without distillation, retrieval can still be designed in two ways:
-  - Use only the frozen text-only `item_base_emb.npy` sentence-transformer embeddings for retrieval
-  - Train a retrieval model, but do not use that model as a teacher to supervise the ranker
+
+The [pairwise loss](src/mindrec/models/ranking_loss.py) compares clicked and unclicked sampled rows within each impression. It averages the pair losses within each impression, then averages across eligible impressions in the batch. Removing distillation leaves both supervised terms. The earlier BCE controls set the pairwise coefficient to zero. The loss coefficient and MPNet's 75% share of the final rank fusion are independent choices.
+
+The historical fits used total training clicks for each article, including clicks at and after a training example's timestamp. The [separate MPNet experiment](docs/experiment_registry.md#mpnet-with-strictly-earlier-clicks) tests using only earlier clicks for the popularity feature and cold-item flag. It leaves the submitted ensemble unchanged.
 
 #### Teacher -> student distillation map
 - Distillation in this project is not copying the teacher into a smaller clone.
@@ -361,7 +376,7 @@ How pairs are created:
 - To avoid teacher/student label conflict, teacher-hard candidates are selected only from negatives that the teacher scores no higher than the clicked positive in the same impression. Ranker distillation is disabled on those teacher-mined rows by default. Text adaptation applies the analogous positive-consistency filter using its frozen encoder snapshot.
 
 Why there is no `train_impressions.parquet`:
-- Ranker training uses pairwise rows, either persisted in `train_pairs.parquet` for random sampling or built dynamically from `train_behaviors.parquet` for hard mining.
+- Ranker training uses one row per sampled user–article example. Random sampling stores these in `train_pairs.parquet`. Hard-negative mining builds them from `train_behaviors.parquet`. The mixed-loss models group rows by impression for pairwise comparisons.
 - Impression-grouped data is mainly needed for ranking evaluation. Temporal-tune configs generate combined `val`; Large temporal configs additionally generate reranker-only `rerank_tune` and `rerank_test` views.
 
 #### Large data timeline
@@ -608,7 +623,7 @@ November 15 was reused while refining requirements; this is a follow-up report, 
   - `rerank/`: the deterministic greedy relevance/diversity/fairness policy.
   - `metrics/`: ranking, calibration, diversity, fairness, and slice benchmarks.
 - `configs/`: composable Large temporal, submission, MPNet, and reranker experiment configs.
-- `scripts/`: the promoted MPNet phase runner, KG-triples builder, and GPU check.
+- `scripts/`: the original MPNet phase runner, controlled student comparisons, ensemble final fit, KG-triples builder and GPU check.
 - `tests/`: focused tests for adaptation, hard negatives, candidate attention, taxonomy handling, reranking, recency, age, and submission integrity.
 - `docs/`: experiment registry, metric definitions, submission reference, and the detailed reranking and ensembling workflows.
 - `notebooks/` and `images/`: evaluation-slice visualization and README figures.

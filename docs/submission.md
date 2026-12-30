@@ -1,6 +1,6 @@
 # MIND leaderboard submission reference
 
-The [Phase 3 workflow](../README.md#34-phase-3-train-on-all-labeled-data-and-build-the-leaderboard-submission) trains the maximum-data model and scores every supplied hidden-test candidate. This reference describes the recency adjustment applied before those scores become submission ranks.
+The [best reported submission](pairwise_weight_075_final_fit.md) combines two students trained on Train+Dev. MPNet and MiniLM each score every supplied candidate, bypassing retrieval and the optional reranker. The [original single-model Phase 3 workflow](../README.md#34-phase-3-train-on-all-labeled-data-and-build-the-leaderboard-submission) uses the same recency adjustment described below.
 
 ## Article age and the recency clock
 
@@ -12,7 +12,7 @@ At each scored impression, age is `max(0, impression_time - first_seen_time)` in
 
 ## Submission ranks and evaluation
 
-The adjusted scores determine the ranks written to `prediction.txt`. See [MIND submission evaluation](metrics.md#mind-submission-evaluation) for the line format and ranking metrics.
+The adjusted scores determine each student's ranks. For the 75/25 ensemble, sort candidates by ascending `3 * MPNet_rank + MiniLM_rank`, breaking ties by MPNet rank. Write the resulting ranks in the original candidate order to `prediction.txt`. Fusion applies no further recency adjustment. See [MIND submission evaluation](metrics.md#mind-submission-evaluation) for the line format and ranking metrics.
 
 To write the candidate-attention model without the recency adjustment, run:
 

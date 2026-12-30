@@ -2,8 +2,10 @@
 
 This experiment compares **BCE + 0.5 * pairwise + teacher distillation** with
 the completed 0.25 mixture, for both MPNet and MiniLM. Exactly two students
-form the candidate ensemble. The current best user-reported Large Test AUC
-remains **0.6990**, from the 0.25/0.25 students at 75/25 ensemble weights.
+form the ensemble. The completed 75/25 submission reached **0.7011 Large Test
+AUC** on November 1, 2026, up 0.0021 from 0.6990 at coefficient 0.25. The
+[subsequent coefficient-0.75 submission](pairwise_weight_075_final_fit.md)
+reached **0.7025**.
 
 Only the loss coefficient and output run names change. Each new temporal fit
 keeps the retained teacher and embeddings, architecture, negative sampling,
@@ -13,7 +15,8 @@ RNG is preserved across validation. `best.pt` is selected by full-candidate
 mean impression AUC, not pooled sampled-pair AUC. The existing 0.25 runs are
 the comparators and are not retrained. This remains a single-seed experiment.
 
-Run from the repository root:
+The historical commands below require matching source fingerprints.
+See the [reproduction check](historical_fingerprints.md) for the current checkout.
 
 ```powershell
 # Read-only check of both configs, retained inputs and completed comparators.
@@ -78,10 +81,9 @@ unchanged while it runs. Run one instance at a time. Changed inputs or
 unowned output directories fail verification: preserve them and choose new
 candidate run names and a new script `ROOT` for a changed experiment.
 
-The 0.6990 champion, its two maximum-data students and ZIP, the 0.25 temporal
-results, and slide files remain untouched.
+The 0.25 temporal results, final students and 0.6990 submission are preserved.
 
-## Completed temporal result and 0.5 final-fit candidate
+## Completed temporal comparison and final fit
 
 Both eight-epoch fits completed. MPNet selected epoch 3 and reached AUC
 0.695935 (+0.003579 versus 0.25); MiniLM selected epoch 4 and reached 0.679036
@@ -106,7 +108,7 @@ Then fit both students for two fixed epochs, score hidden test and fuse 75/25:
 This reuses the final MPNet and MiniLM teachers and embeddings, uses coefficient
 0.5 for both students, retains BCE and distillation, and applies recency
 alpha=0.02 once per member. It creates separate output directories; the two
-0.25 champion students and their submission are never overwritten. The new
+0.25 reference students and their submission are never overwritten. The new
 student configs inherit the corresponding 0.25 final configs and change only
 run name and pairwise coefficient. Epochs 3 and 4 from temporal selection do
 not change the two-epoch Train+Dev schedule.
@@ -118,7 +120,7 @@ that module was not used for temporal training or scoring. Other recorded
 input and code hashes remain mandatory. The temporal comparison artifacts
 are preserved without rewriting their context to fit the new code.
 
-The ZIP to upload manually will be:
+The coefficient-0.5 submission used this archive.
 
 ```text
 runs/mind_large_ensemble_two_mixed_loss_w050_final_75_25_v1/submission/prediction.zip
@@ -129,6 +131,5 @@ scoring and fusion. Separate subprocesses release GPU memory between stages.
 Rerun the same command after an interruption: checksummed completed stages
 are reused, partial fits restart from epoch 1, and partial scoring/fusion
 restarts that stage. Run one instance and keep sources unchanged. Altered
-inputs or damaged outputs fail verification. No upload integration is present;
-compare the competition's returned AUC with the preserved 0.6990 champion.
-No large run is launched by --check, and slides remain untouched.
+inputs or damaged outputs fail verification. The [coefficient-0.5 record](experiment_registry.md#previous-champion-coefficient-05-reported-2026-11-01)
+contains the user-reported competition score and the ZIP checksum.

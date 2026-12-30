@@ -1,8 +1,9 @@
 # Frozen pairwise-model ensemble comparison
 
-The [two-model mixed-loss workflow](two_model_mixed_loss_ensemble.md) is now
-the requested next experiment. The three-model diagnostic below is completed,
-and its unused final-fit path has been removed.
+This three-model comparison ended at temporal validation. The subsequent
+[two-model mixed-loss experiment](two_model_mixed_loss_ensemble.md) trained
+both students on Train+Dev. The [experiment registry](experiment_registry.md)
+tracks the later submissions and their Large Test scores.
 
 This is an inference-only experiment. It uses the existing temporal MPNet,
 MiniLM, and BCE + 0.25 * pairwise student checkpoints. It trains no model and
@@ -12,7 +13,7 @@ The baseline is the completed improved-MPNet/MiniLM ensemble associated with
 the reported 0.6972 Large Test AUC. Its internal weight is read from its saved,
 frozen selection artifact, currently 75% MPNet and 25% MiniLM; it is not retuned.
 The extra member is the pairwise student's mean-impression-AUC checkpoint
-selected at epoch 3. Its maximum-data counterpart does not yet exist.
+selected at epoch 3. This three-model blend was never submitted.
 
 For each candidate, all three frozen models use the same recency adjustment
 (`alpha=0.02`), candidate order, and near-tie reference-scoring guard as the
@@ -90,13 +91,7 @@ selection paths; the old two-member ensemble commands reject it. Each day's
 0% metrics must reproduce the saved baseline
 within 1e-6 before the comparison is accepted.
 
-If tuning selects 0%, the experiment found no added value on the tuning day.
-If a nonzero share improves both days, the next candidate step is a separate
-maximum-data pairwise-student refit using the retained final teacher/embeddings,
-initially keeping the champion's two-epoch final-fit schedule. A subsequent
-submission is needed to establish any improvement over Large Test AUC 0.6972.
-
-## Completed result and maximum-data candidate
+## Completed temporal result
 
 The completed search selected 50% pairwise share on November 14. The existing
 ensemble's AUC increased from 0.698595877 to 0.701470709 (+0.002874832). The
@@ -106,5 +101,6 @@ The effective weights are **37.5% MPNet / 12.5% MiniLM / 50% pairwise student**.
 The 0% results exactly reproduce the previous ensemble. These are reused
 temporal validation results, not a new Large Test score.
 
-The unused three-model final-fit code and command were removed. Use the
-[two-model final-fit workflow](two_model_mixed_loss_ensemble.md) instead.
+The unused three-model final-fit code and command were removed. The
+[coefficient-0.75 final fit](pairwise_weight_075_final_fit.md) describes the
+best reported two-student submission.
